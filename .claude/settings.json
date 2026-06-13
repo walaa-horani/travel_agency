@@ -1,0 +1,8 @@
+{
+  "permissions": {
+    "allow": [
+      "PowerShell(if \\($?\\) { \"TSC: OK\" } else { \"TSC: FAILED\" })",
+      "PowerShell(npx eslint src/app/chat/actions.ts src/components/admin/admin-ticket-card.tsx src/lib/redis/hybrid-search.ts 2>&1)"
+    ]
+  }
+}

@@ -1,0 +1,69 @@
+You are an expert Senior Full-Stack Engineer specializing in Next.js 16, Tailwind CSS, Shadcn UI and Supabase. We are building the core infrastructure for an "AI Travel & Flight Booking Agent" web application. 
+
+write clean, modular, and production-grade code. seed dummy data to supabase—all data fetching and mutations must interact directly with the database.
+
+Please guide me step-by-step through setting up the foundation:
+1. Architecture & UI: Create a modern, high-tech, cyber-synth inspired frontend utilizing Tailwind CSS and Shadcn UI components. Build pages for flight searching, booking management, and a dedicated chat workspace interface for the AI Agent.
+
+2. Supabase & Database: Define supabase  tables like Users, Flights, Bookings, and Support Tickets. Setup Row-Level Security (RLS) policies in Supabase to ensure that users can only view or mutate their own data.
+3. Authentication: Implement secure authentication using supabase auth..
+
+4- Provide the file structures, database schema, and server actions required to make this foundation fully functional and secure....
+
+
+
+
+
+
+
+///////////////////////////////////////////////////////////////////////////////////////////////////////
+
+
+Now that our Next.js + Supabase foundation is complete, we will add the AI Travel Agent's "brain" using Redis Cloud's MANAGED AI Services.
+
+Act as a patient technical mentor: before each code block, explain the concept in plain language, then give production-ready TypeScript for Next.js 16. Break the work into clear, sequential milestones — for each one say what we're doing, why it helps, then the code.
+
+== NON-NEGOTIABLE RULES (the project breaks without these) ==
+
+1. Use Redis Cloud's OFFICIAL MANAGED services — do NOT hand-roll a self-hosted Redis Stack or write your own vector/embedding code:
+   - LangCache (semantic cache): use the official "@redis-ai/langcache" npm SDK. Embeddings are computed on Redis's servers, not in our app.
+   - Agent Memory (session + long-term memory): use its managed REST API. The Store ID is part of the URL path: https://{host}/v1/stores/{storeId}/...
+   - Vector Search (flights/tickets): use FT.CREATE / FT.SEARCH on our existing Redis database.
+
+2. NO fallbacks, NO mocks, NO fake embeddings. If an env var is missing or an API call fails, THROW a clear error. Never silently invent a SHA-256 "embedding", never return dummy data, never swallow errors so the app "looks" like it works.
+
+3. Models (do not swap these): chat = "gemini-3.5-flash"; embeddings = "gemini-embedding-001" requested with outputDimensionality: 768. That 768 MUST equal the vector DIM of every Redis index, or documents silently fail to index.
+
+4. Read every credential from .env.local — never hardcode keys. I will paste my own values (get them from the Redis Cloud Console). Required variables:
+
+   # Core
+   REDIS_URL=redis://default:<password>@<host>:<port>
+   GEMINI_API_KEY=<your-gemini-key>
+
+   # LangCache (Console -> LangCache)
+   LANGCACHE_HOST=https://<region>.langcache.redis.io
+   LANGCACHE_CACHE_ID=<your-cache-id>
+   LANGCACHE_API_KEY=<your-langcache-key>
+
+   # Agent Memory (Console -> Agent Memory -> Configuration)
+   AGENT_MEMORY_HOST=https://<region>.memory.redis.io
+   AGENT_MEMORY_STORE_ID=<your-store-id>
+   AGENT_MEMORY_API_KEY=<your-agent-memory-key>
+
+   # Shared secret for the Supabase webhook (any random string; must match the webhook header)
+   REDIS_SYNC_WEBHOOK_SECRET=<make-up-a-strong-random-string>
+
+== MILESTONES ==
+
+1. Context Retriever: Map our Supabase tables (Users, Flights, Bookings, Support Tickets) into clean "Business Entities" the agent understands, and expose them as MCP (Model Context Protocol) tools.
+
+2. Agent Memory: Use the managed Agent Memory API to store short-term session messages AND long-term user facts (e.g. "prefers Emirates, pays in USD"). Inject this memory into the system prompt so the agent NEVER re-asks something it already knows.
+
+3. Hybrid Search: Index flights and tickets with gemini-embedding-001 (768-dim) vectors, then combine semantic vector search with structured filters (origin/destination as TAG, price/date as NUMERIC) in a single FT.SEARCH. Enrich the indexed text with city names like "Dubai (DXB)" so semantic search matches real place names, not just airport codes.
+
+4. Semantic Cache (LangCache): Wrap the LLM call so "What is the baggage allowance?" and "How much luggage can I bring?" return the SAME cached answer instantly, without calling the LLM again.
+
+5. Live indexing + grounding (this is what makes the agent trustworthy):
+   - Auto-sync every Supabase change into Redis using a Supabase Database Webhook that POSTs to a Next.js route (/api/redis/sync-hook), secured by REDIS_SYNC_WEBHOOK_SECRET — so I never run a manual re-index.
+   - When answering flight questions, the agent MUST search Redis and quote ONLY real flights from the results — never invent flight numbers, prices, or seat counts. If nothing matches, it says so honestly.
+
